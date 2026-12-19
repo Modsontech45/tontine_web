@@ -20,31 +20,20 @@ function CreateClientModal({ onClose, onCreated }: { onClose: () => void; onCrea
     queryKey: ['collectors-list'],
     queryFn: () => api.get('/users', { params: { role: 'COLLECTOR', page_size: 100 } }).then((r) => r.data),
   })
-  const [gpsStatus, setGpsStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle')
-  const [gps, setGps] = useState<{ lat: number; lng: number; acc: number } | null>(null)
   const [error, setError] = useState('')
 
   const set = (k: string, v: any) => setForm((f) => ({ ...f, [k]: v }))
 
-  const captureGps = () => {
-    setGpsStatus('loading')
-    navigator.geolocation.getCurrentPosition(
-      (pos) => { setGps({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }); setGpsStatus('ok') },
-      () => setGpsStatus('error'),
-      { timeout: 15000, enableHighAccuracy: true }
-    )
-  }
-
   const create = useMutation({
     mutationFn: () => {
-      if (!gps) throw new Error('GPS requis')
       const id = crypto.randomUUID()
       const cycleId = crypto.randomUUID()
       return api.post('/clients', {
         id, first_name: form.first_name, last_name: form.last_name,
         phone: form.phone, address_text: form.address_text,
         activity: form.activity || undefined,
-        latitude: gps.lat, longitude: gps.lng, gps_accuracy_m: gps.acc,
+        // Web admin: use Lomé city center as default — collector will confirm GPS on first visit
+        latitude: 6.1375, longitude: 1.2123, gps_accuracy_m: 5000,
         registered_at: new Date().toISOString(),
         sms_opt_out: false,
         collector_id: form.collector_id || undefined,
@@ -102,13 +91,6 @@ function CreateClientModal({ onClose, onCreated }: { onClose: () => void; onCrea
               ))}
             </select>
           </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Position GPS *</label>
-            <button onClick={captureGps} disabled={gpsStatus === 'loading'} className="px-3 py-1.5 text-sm border rounded hover:bg-gray-50 disabled:opacity-50">
-              {gpsStatus === 'loading' ? 'Acquisition...' : gpsStatus === 'ok' ? <span className="flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20,6 9,17 4,12"/></svg>{gps!.lat.toFixed(4)}, {gps!.lng.toFixed(4)} (±{gps!.acc.toFixed(0)} m)</span> : 'Capturer GPS'}
-            </button>
-            {gpsStatus === 'error' && <p className="text-xs text-red-500 mt-1">GPS indisponible</p>}
-          </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Mise (F CFA) *</label>
@@ -131,7 +113,7 @@ function CreateClientModal({ onClose, onCreated }: { onClose: () => void; onCrea
           <button onClick={onClose} className="px-4 py-1.5 text-sm text-gray-600 hover:bg-gray-100 rounded">Annuler</button>
           <button
             onClick={() => create.mutate()}
-            disabled={create.isPending || !form.first_name || !form.last_name || !form.phone || !form.collector_id || gpsStatus !== 'ok'}
+            disabled={create.isPending || !form.first_name || !form.last_name || !form.phone || !form.collector_id}
             className="px-4 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
           >
             {create.isPending ? 'Création...' : 'Créer le client'}
