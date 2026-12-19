@@ -11,8 +11,14 @@ function CreateClientModal({ onClose, onCreated }: { onClose: () => void; onCrea
   const [form, setForm] = useState({
     first_name: '', last_name: '', phone: '+228', address_text: '', activity: '',
     stake_amount: 500,
+    collector_id: '',
     cycle_start: new Date().toISOString().slice(0, 7) + '-01',
     cycle_end: (() => { const d = new Date(); d.setMonth(d.getMonth() + 1, 0); return d.toISOString().slice(0, 10) })(),
+  })
+
+  const { data: collectorsData } = useQuery({
+    queryKey: ['collectors-list'],
+    queryFn: () => api.get('/users', { params: { role: 'COLLECTOR', page_size: 100 } }).then((r) => r.data),
   })
   const [gpsStatus, setGpsStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle')
   const [gps, setGps] = useState<{ lat: number; lng: number; acc: number } | null>(null)
@@ -41,6 +47,7 @@ function CreateClientModal({ onClose, onCreated }: { onClose: () => void; onCrea
         latitude: gps.lat, longitude: gps.lng, gps_accuracy_m: gps.acc,
         registered_at: new Date().toISOString(),
         sms_opt_out: false,
+        collector_id: form.collector_id || undefined,
         cycle_id: cycleId, stake_amount: form.stake_amount,
         cycle_start: form.cycle_start, cycle_end: form.cycle_end, max_boxes: 31,
       })
@@ -87,6 +94,15 @@ function CreateClientModal({ onClose, onCreated }: { onClose: () => void; onCrea
             </select>
           </div>
           <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">Collecteur *</label>
+            <select value={form.collector_id} onChange={(e) => set('collector_id', e.target.value)} className="w-full border rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">— Sélectionner un collecteur —</option>
+              {collectorsData?.data?.map((u: any) => (
+                <option key={u.id} value={u.id}>{u.firstName} {u.lastName}</option>
+              ))}
+            </select>
+          </div>
+          <div>
             <label className="block text-xs font-medium text-gray-600 mb-1">Position GPS *</label>
             <button onClick={captureGps} disabled={gpsStatus === 'loading'} className="px-3 py-1.5 text-sm border rounded hover:bg-gray-50 disabled:opacity-50">
               {gpsStatus === 'loading' ? 'Acquisition...' : gpsStatus === 'ok' ? <span className="flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20,6 9,17 4,12"/></svg>{gps!.lat.toFixed(4)}, {gps!.lng.toFixed(4)} (±{gps!.acc.toFixed(0)} m)</span> : 'Capturer GPS'}
@@ -115,7 +131,7 @@ function CreateClientModal({ onClose, onCreated }: { onClose: () => void; onCrea
           <button onClick={onClose} className="px-4 py-1.5 text-sm text-gray-600 hover:bg-gray-100 rounded">Annuler</button>
           <button
             onClick={() => create.mutate()}
-            disabled={create.isPending || !form.first_name || !form.last_name || !form.phone || gpsStatus !== 'ok'}
+            disabled={create.isPending || !form.first_name || !form.last_name || !form.phone || !form.collector_id || gpsStatus !== 'ok'}
             className="px-4 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
           >
             {create.isPending ? 'Création...' : 'Créer le client'}
